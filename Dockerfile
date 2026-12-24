@@ -1,5 +1,5 @@
 # Use the golang image with the --platform flag to specify the target platform
-FROM --platform=$BUILDPLATFORM golang:latest
+FROM --platform=$BUILDPLATFORM golang:1.26
 
 # Set working directory
 WORKDIR /app
