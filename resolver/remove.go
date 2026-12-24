@@ -1,20 +1,10 @@
 package resolver
 
-import (
-	"log"
-	"net/http"
-)
+import "net/http"
 
+// Remove unblocks the domain in the inputURL query parameter.
 func (h *Handler) Remove(w http.ResponseWriter, r *http.Request) {
-	inputURL, err := validateURL(r)
-	if err != nil {
-		http.Error(w, "invalid item", http.StatusBadRequest)
-		return
+	if err := h.blocklist.Remove(r.URL.Query().Get(httpInputQuery)); err != nil {
+		changeError(w, err)
 	}
-
-	err = h.blocklist.BlockItems.Remove(inputURL)
-	if err != nil {
-		log.Printf("Failed to remove item: %v", err)
-	}
-	log.Println("Item removed")
 }
