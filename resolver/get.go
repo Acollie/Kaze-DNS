@@ -1,13 +1,16 @@
 package resolver
 
 import (
+	"io"
 	"net/http"
 )
 
-func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
-	items := h.blocklist.BlockItems.Get()
-	for _, item := range items {
-		w.Write([]byte(item + "\n"))
+// Get lists the blocked entries, one per line.
+func (h *Handler) Get(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	for _, item := range h.blocklist.Get() {
+		if _, err := io.WriteString(w, item+"\n"); err != nil {
+			return
+		}
 	}
-	return
 }

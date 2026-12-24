@@ -1,25 +1,37 @@
 package resolver
 
-import "net/http"
+import (
+	"dns-server/blocklist"
+	"errors"
+	"net/http"
+)
 
+// AddHttp blocks the domain in the inputURL query parameter.
 func (h *Handler) AddHttp(w http.ResponseWriter, r *http.Request) {
-	inputURL, err := validateURL(r)
-	if err != nil {
-		http.Error(w, "invalid item", http.StatusBadRequest)
-		return
-	}
-	err = h.blocklist.BlockItems.Add(inputURL)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+	if err := h.blocklist.Add(r.URL.Query().Get(httpInputQuery)); err != nil {
+		changeError(w, err)
 		return
 	}
 	w.WriteHeader(http.StatusCreated)
 }
 
-func (h *Handler) Add(item string) error {
-	return h.blocklist.BlockItems.Add(item)
+// Allow exempts the domain in the inputURL query parameter from blocking.
+func (h *Handler) Allow(w http.ResponseWriter, r *http.Request) {
+	if err := h.blocklist.Allow(r.URL.Query().Get(httpInputQuery)); err != nil {
+		changeError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusCreated)
 }
 
-func (h *Handler) AddBatch(urls []string) error {
-	return h.blocklist.BlockItems.BatchAdd(urls)
+// changeError reports why a change to the blocklist failed.
+func changeError(w http.ResponseWriter, err error) {
+	status := http.StatusBadRequest
+	switch {
+	case errors.Is(err, blocklist.ErrDoesNotExist):
+		status = http.StatusNotFound
+	case errors.Is(err, blocklist.ErrNotSaved):
+		status = http.StatusInternalServerError
+	}
+	http.Error(w, err.Error(), status)
 }

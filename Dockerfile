@@ -1,34 +1,27 @@
-# Use the golang image with the --platform flag to specify the target platform
-FROM --platform=$BUILDPLATFORM golang:1.26
+# Compile on the build machine's own platform and cross-compile for the target.
+FROM --platform=$BUILDPLATFORM golang:1.26 AS build
 
-# Set working directory
 WORKDIR /app
-
-# Copy go.mod and go.sum
 COPY go.mod go.sum ./
-
-# Download dependencies
 RUN go mod download
-
-# Copy the entire project
 COPY . .
 
-# Set the target architecture for the Go build
-ARG TARGETPLATFORM
-RUN if [ "$TARGETPLATFORM" = "linux/arm64" ]; then \
-      GOARCH=arm64; \
-    elif [ "$TARGETPLATFORM" = "linux/arm/v7" ]; then \
-      GOARCH=arm; \
-    else \
-      GOARCH=amd64; \
-    fi && \
-    go build -o dns -ldflags="-s -w" main.go
+ARG TARGETOS TARGETARCH TARGETVARIANT
+RUN if [ "$TARGETARCH" = "arm" ]; then export GOARM="${TARGETVARIANT#v}"; fi && \
+    CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
+    go build -o /kazedns -ldflags="-s -w" .
 
-# Expose ports dns server
-EXPOSE 8888 8888
+# Has the CA certificates needed to download blocklists, and little else.
+FROM gcr.io/distroless/static-debian12
+COPY --from=build /kazedns /kazedns
 
-# Used for API
-EXPOSE 2112 2112
+# Blocklist changes made over HTTP; mount a volume here to keep them.
+ENV KAZE_STATE=/data/state.json
+VOLUME /data
 
-# Run the application
-CMD ["./dns"]
+# DNS
+EXPOSE 53/udp 53/tcp
+# HTTP API and metrics
+EXPOSE 2112/tcp
+
+ENTRYPOINT ["/kazedns"]
